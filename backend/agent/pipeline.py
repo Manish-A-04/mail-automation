@@ -21,6 +21,10 @@ from backend.llm.ollama_client import generate_stream
 from backend.llm.prompt_templates import SUMMARIZE_EMAILS_PROMPT, INSIGHTS_PROMPT, DRAFT_REPLY_PROMPT, REDRAFT_PROMPT, REASON_PROMPT, GREETING_PROMPT
 from backend.agent.cache import query_cache
 from backend.agent.response_formatter import format_email_list, format_sse_chunk
+from backend.agent.react_loop import run_react_pipeline
+
+# Queries longer than this word count are routed through the ReAct loop
+REACT_THRESHOLD = 30
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +44,18 @@ async def run_pipeline(query: str, user_name: Optional[str] = None, last_draft: 
         yield format_sse_chunk("text", cached)
         yield format_sse_chunk("done", "")
         return
+
+    # ── ReAct gate ──────────────────────────────────────────────────────────
+    if len(query.split()) > REACT_THRESHOLD:
+        logger.info("Query exceeds %d words — routing to ReAct loop", REACT_THRESHOLD)
+        db: Session = SessionLocal()
+        try:
+            async for chunk in run_react_pipeline(query, db, user_name):
+                yield chunk
+        finally:
+            db.close()
+        return
+    # ── Standard rule-based pipeline ───────────────────────────────────────
 
     db: Session = SessionLocal()
     collected_tokens = []

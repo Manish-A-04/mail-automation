@@ -40,6 +40,7 @@ class Email(Base):
     folder = Column(String, default="INBOX")
     is_read = Column(Boolean, default=False)
     has_attachments = Column(Boolean, default=False)
+    priority = Column(Integer, default=0)
     indexed_at = Column(DateTime, nullable=True)
 
     thread_obj = relationship("EmailThread", back_populates="emails")
@@ -50,6 +51,7 @@ class Email(Base):
         Index("idx_emails_timestamp", "timestamp"),
         Index("idx_emails_thread_id", "thread_id"),
         Index("idx_emails_uid", "uid"),
+        Index("idx_emails_priority", "priority"),
     )
 
 

@@ -80,6 +80,7 @@ def bulk_insert_emails(db: Session, emails: List[Dict[str, Any]]) -> int:
             folder=e.get("folder", "INBOX"),
             is_read=e.get("is_read", False),
             has_attachments=e.get("has_attachments", False),
+            priority=e.get("priority", 0),
             indexed_at=datetime.utcnow(),
         )
         db.add(obj)
@@ -130,6 +131,9 @@ def get_emails_filtered(
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
     folder: Optional[str] = None,
+    is_read: Optional[bool] = None,
+    has_attachments: Optional[bool] = None,
+    min_priority: Optional[int] = None,
     limit: int = 20,
     offset: int = 0,
     exclude_last_n: Optional[int] = None,
@@ -149,6 +153,12 @@ def get_emails_filtered(
         conditions.append(Email.timestamp <= end)
     if folder:
         conditions.append(Email.folder == folder)
+    if is_read is not None:
+        conditions.append(Email.is_read == is_read)
+    if has_attachments is not None:
+        conditions.append(Email.has_attachments == has_attachments)
+    if min_priority is not None:
+        conditions.append(Email.priority >= min_priority)
 
     q = select(Email)
     if conditions:

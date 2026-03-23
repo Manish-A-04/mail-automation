@@ -20,6 +20,7 @@ from backend.indexing.bm25_indexer import bm25_index
 from backend.indexing.embedding_indexer import embedding_index
 from backend.indexing.imap_fetcher import IMAPFetcher
 from backend.indexing.summarizer import batch_summarize
+from backend.indexing.priority import calculate_priority
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,8 @@ def _get_text_from_email_obj(email) -> str:
 
 def _store_emails(db: Session, emails: List[dict]) -> int:
     """Store parsed email dicts into DB including thread upserts."""
+    for e in emails:
+        e["priority"] = calculate_priority(e)
     count = crud.bulk_insert_emails(db, emails)
     for e in emails:
         if e.get("thread_id"):

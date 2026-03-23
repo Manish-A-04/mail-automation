@@ -5,7 +5,7 @@ Maps IntentResult -> ExecutionPlan (Tier 0, 1, or 2).
 from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Optional, Dict, Literal
 
 from backend.intent.compiler import IntentResult, IntentCompiler
@@ -25,6 +25,9 @@ class ExecutionPlan:
     k: int = 10
     exclude_last_n: Optional[int] = None
     is_thread_search: bool = False
+    is_unread: Optional[bool] = None
+    has_attachments: Optional[bool] = None
+    is_priority: Optional[bool] = None
     recipient: Optional[str] = None
 
 
@@ -40,6 +43,9 @@ class Planner:
             tier="TIER_0_SQL",  # Default to cheapest
             action=intent.action,
             is_thread_search=intent.is_thread_search,
+            is_unread=intent.is_unread,
+            has_attachments=intent.has_attachments,
+            is_priority=intent.is_priority,
             k=intent.ordinal_k or 10,
             exclude_last_n=intent.exclude_last_n,
             recipient=intent.recipient,
@@ -52,9 +58,23 @@ class Planner:
         if intent.date_filter:
             dt = resolve_date(intent.date_filter)
             if dt:
-                # For exact day searches, from=dt, to=dt
-                plan.sql_filters["date_from"] = dt.date()
-                plan.sql_filters["date_to"] = dt.date()
+                df = intent.date_filter.lower()
+                if "year" in df or "month" in df or "week" in df or "days" in df:
+                    plan.sql_filters["date_from"] = dt.date()
+                    plan.sql_filters["date_to"] = datetime.utcnow().date()
+                elif df.isdigit() and len(df) == 4:
+                    plan.sql_filters["date_from"] = date(int(df), 1, 1)
+                    plan.sql_filters["date_to"] = date(int(df), 12, 31)
+                else:
+                    plan.sql_filters["date_from"] = dt.date()
+                    plan.sql_filters["date_to"] = dt.date()
+
+        if intent.is_unread:
+            plan.sql_filters["is_read"] = False
+        if intent.has_attachments:
+            plan.sql_filters["has_attachments"] = True
+        if intent.is_priority:
+            plan.sql_filters["min_priority"] = 1
 
         # Decision Logic for Tiers
         

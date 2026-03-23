@@ -16,6 +16,7 @@ from backend.db.init_db import init_db, SessionLocal
 from backend.db.crud import bulk_insert_emails, set_config
 from backend.indexing.bm25_indexer import bm25_index
 from backend.indexing.embedding_indexer import embedding_index
+from backend.indexing.priority import calculate_priority
 
 def seed():
     print("Initializing Database...")
@@ -87,9 +88,35 @@ def seed():
             "thread_id": f"th_single_{i}",
             "is_read": bool(random.getrandbits(1))
         })
+        
+    # Thread 4: Edge Cases (Scams, attachments, invoices, meetings) (5 emails)
+    edge_cases = [
+        {"sender": "scam@crypto.io", "name": "Admin", "subject": "URGENT: Your account is suspended", "body": "Click here to claim your prize and avoid account termination.", "attach": False, "unread": True},
+        {"sender": "boss@company.com", "name": "Boss", "subject": "URGENT: Quarterly Report required ASAP", "body": "I need the report by noon. Action required.", "attach": True, "unread": True},
+        {"sender": "billing@vendor.com", "name": "Vendor", "subject": "Invoice for March 2026", "body": "Please find the invoice attached.", "attach": True, "unread": False},
+        {"sender": "calendar@company.com", "name": "Calendar", "subject": "Meeting: Project Kickoff", "body": "Join the meeting at 3 PM today.", "attach": False, "unread": True},
+        {"sender": "john@company.com", "name": "John", "subject": "Notes from last week", "body": "Here are the meeting notes you requested.", "attach": True, "unread": False},
+    ]
+
+    for i, c in enumerate(edge_cases):
+        demo_data.append({
+            "message_id": f"msg_edge_{i}@mail.com",
+            "uid": 960 + i,
+            "sender": c["sender"],
+            "sender_name": c["name"],
+            "subject": c["subject"],
+            "body": c["body"],
+            "timestamp": now - timedelta(hours=i),
+            "thread_id": f"th_edge_{i}",
+            "is_read": not c["unread"],
+            "has_attachments": c["attach"]
+        })
 
     # Sort strictly by timestamp ascending before inserting to make indices happy
     demo_data.sort(key=lambda x: x["timestamp"])
+
+    for e in demo_data:
+        e["priority"] = calculate_priority(e)
 
     print(f"Inserting {len(demo_data)} demo emails into SQLite...")
     bulk_insert_emails(db, demo_data)

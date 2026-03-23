@@ -20,6 +20,9 @@ class IntentResult:
     exclude_last_n: Optional[int] = None # e.g., 'apart from the last mail' -> 1
     topic: Optional[str] = None          # 'about meeting' -> 'meeting'
     is_thread_search: bool = False
+    is_unread: Optional[bool] = None
+    has_attachments: Optional[bool] = None
+    is_priority: Optional[bool] = None
     raw_query: str = ""
 
 
@@ -27,11 +30,16 @@ class IntentCompiler:
     """Deterministic natural language to intent parser."""
 
     # Action keywords
-    SUMMARIZE_KW = re.compile(r"\b(summarize|summary|tldr|brief)\b", re.I)
+    SUMMARIZE_KW = re.compile(r"\b(summarize|summary|tldr|brief|extract)\b", re.I)
     DRAFT_KW = re.compile(r"\b(draft|reply|write|respond)\b", re.I)
     SEND_KW = re.compile(r"\b(send|forward|dispatch)\b|\b(email|mail)\s+(it\s+)?to\b", re.I)
     INSIGHTS_KW = re.compile(r"\b(insights|analytics|stats|patterns)\b", re.I)
     THREAD_KW = re.compile(r"\b(thread|conversation)\b", re.I)
+
+    # State filters
+    UNREAD_KW = re.compile(r"\b(unread|new|haven['’]?t read|unseen|pending)\b", re.I)
+    ATTACHMENT_KW = re.compile(r"\b(attachment|attachments|attached|file|files|document|documents)\b", re.I)
+    PRIORITY_KW = re.compile(r"\b(important|urgent|critical|priority)\b", re.I)
 
     GREETING_KW = re.compile(r"^(hi|hello|hey|greetings|who are you|what can you do)[\s?!.]*$", re.I)
 
@@ -44,10 +52,10 @@ class IntentCompiler:
     EXCEPT_LAST_REGEX = re.compile(r"\b(apart from|except)\s+(the\s+)?last(\s+one|\s+mail|\s+(\d+))?\b", re.I)
 
     # Topics (very basic noun phrase after 'about')
-    TOPIC_REGEX = re.compile(r"\b(?:about|regarding|on|concerning)\s+([a-zA-Z0-9_ ]+?)(?=\s+(from|today|yesterday|last|received)|$)", re.I)
+    TOPIC_REGEX = re.compile(r"\b(?:about|regarding|on|concerning|with|mentioning)\s+([a-zA-Z0-9_ ]+?)(?=\s+(from|today|yesterday|last|received)|$)", re.I)
 
     # Common temporal keywords (to extract before dateparser)
-    TEMPORAL_KW = re.compile(r"\b(today|yesterday|last week|last month|(\d+)\s+days\s+(ago|back))\b", re.I)
+    TEMPORAL_KW = re.compile(r"\b(today|yesterday|last week|last month|(\d+)\s+days\s+(ago|back)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|\b(?:20\d{2})\b)\b", re.I)
 
     @classmethod
     def compile(cls, query: str) -> IntentResult:
@@ -76,7 +84,11 @@ class IntentCompiler:
         # 2. Sender and Recipient
         sender_match = cls.SENDER_REGEX.search(normalized)
         if sender_match:
-            result.sender = sender_match.group(1).strip()
+            snd = sender_match.group(1).strip()
+            ignore_senders = ["email", "mail", "message", "today", "yesterday", "last"]
+            is_date = any(snd.startswith(m) for m in ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "this", "last", "10", "20", "1", "2"])
+            if snd not in ignore_senders and not is_date:
+                result.sender = snd
             
         recipient_match = cls.RECIPIENT_REGEX.search(normalized)
         if recipient_match:
@@ -89,6 +101,15 @@ class IntentCompiler:
         if time_match:
             result.date_filter = time_match.group(1).strip()
 
+        # Exception handling (e.g. "apart from the last mail")
+        except_match = cls.EXCEPT_LAST_REGEX.search(normalized)
+        if except_match:
+            # group 4 contains the digit if "except last N", otherwise it's just 1
+            n_str = except_match.group(4)
+            result.exclude_last_n = int(n_str) if n_str else 1
+            # remove exception clause so it doesn't accidentally trigger the ordinal_k matching below
+            normalized = normalized[:except_match.start()] + normalized[except_match.end():]
+
         # 4. Ordinals
         k_match = cls.LAST_K_REGEX.search(normalized)
         if k_match:
@@ -97,25 +118,37 @@ class IntentCompiler:
             last_one_match = re.search(r"\b(last|latest)\s+(mail|email|message|one)\b", normalized, re.I)
             if last_one_match:
                 result.ordinal_k = 1
-            
-        # Exception handling (e.g. "apart from the last mail")
-        except_match = cls.EXCEPT_LAST_REGEX.search(normalized)
-        if except_match:
-            # group 4 contains the digit if "except last N", otherwise it's just 1
-            n_str = except_match.group(4)
-            result.exclude_last_n = int(n_str) if n_str else 1
 
-            # Default k to something reasonable if "last X" wasn't specified but exception was
-            if not result.ordinal_k and result.action == "fetch":
-                result.ordinal_k = 10 
+        # Default k to something reasonable if "last X" wasn't specified but exception was
+        if not result.ordinal_k and result.action == "fetch" and result.exclude_last_n:
+            result.ordinal_k = 10  
 
         # 5. Topic extraction
         topic_match = cls.TOPIC_REGEX.search(normalized)
         if topic_match:
             result.topic = topic_match.group(1).strip()
 
+        # 6. Filters
+        if cls.UNREAD_KW.search(normalized):
+            result.is_unread = True
+        if cls.PRIORITY_KW.search(normalized):
+            result.is_priority = True
+        if cls.ATTACHMENT_KW.search(normalized):
+            result.has_attachments = True
+
+        # Clean sender if it accidentally grabbed time keywords
+        if isinstance(result.sender, str) and time_match:
+            tm_str = time_match.group(1)
+            if tm_str and isinstance(tm_str, str) and tm_str in result.sender:
+                result.sender = result.sender.replace(tm_str, "").strip()
+
         # Clean topic if it accidentally grabbed time keywords
-        if result.topic and time_match and time_match.group(1) in result.topic:
-            result.topic = result.topic.replace(time_match.group(1), "").strip()
+        if isinstance(result.topic, str) and time_match:
+            tm_str = time_match.group(1)
+            if tm_str and isinstance(tm_str, str) and tm_str in result.topic:
+                result.topic = result.topic.replace(tm_str, "").strip()
+                
+        if result.topic and result.sender and result.topic == result.sender:
+             result.topic = None
             
         return result

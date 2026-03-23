@@ -1,0 +1,344 @@
+📥 1. FETCH EMAILS (Basic Retrieval)
+Simple
+
+Show my emails
+
+Get my emails
+
+Fetch my inbox
+
+Open inbox
+
+Show inbox
+
+Display emails
+
+List emails
+
+What emails do I have?
+
+Conversational
+
+Can you show me my emails?
+
+Do I have any emails?
+
+What mails have I received?
+
+Did I get any messages?
+
+Check my inbox
+
+Any new emails?
+
+Command style
+
+Inbox
+
+Emails
+
+Mail list
+
+Open mail
+
+📥 2. FETCH UNREAD EMAILS
+
+Show unread emails
+
+Get unread mails
+
+Any unread emails?
+
+What emails are unread?
+
+Show new emails
+
+Did I receive new mail?
+
+Show emails I haven’t read
+
+Fetch unseen emails
+
+List unread messages
+
+Show pending emails
+
+📥 3. FETCH EMAIL BY SENDER
+Direct
+
+Show emails from GitHub
+
+Get mails from John
+
+Fetch emails from Amazon
+
+Show messages from boss
+
+Conversational
+
+Did GitHub send any mail?
+
+Any emails from John?
+
+Have I received mail from Amazon?
+
+Check if boss mailed me
+
+Time + sender
+
+Emails from GitHub today
+
+Emails from John yesterday
+
+Last mail from HR
+
+Latest email from recruiter
+
+📥 4. FETCH EMAIL BY TIME
+Relative
+
+Emails from today
+
+Emails from yesterday
+
+Emails from last week
+
+Emails from last month
+
+Conversational
+
+What mails did I get today?
+
+Show yesterday’s emails
+
+Any mails this morning?
+
+Show recent emails
+
+Specific
+
+Emails from March 2
+
+Emails from 10th Jan
+
+Emails from 2024
+
+📥 5. FETCH LAST N EMAILS
+
+Show last 5 emails
+
+Get last 10 mails
+
+Fetch recent 3 emails
+
+Show latest mails
+
+Get most recent emails
+
+Conversational
+
+What are my recent emails?
+
+Show newest emails
+
+Show the latest messages
+
+📥 6. FETCH EMAIL EXCLUDING LAST
+
+Show last 5 emails excluding latest
+
+Get recent emails apart from last one
+
+Show emails before the latest
+
+Fetch mails except most recent
+
+📄 7. OPEN SPECIFIC EMAIL
+
+Open the latest email
+
+Open the last email
+
+Open the 3rd email
+
+Show first email
+
+Open email number 5
+
+Conversational
+
+Can you open the latest mail?
+
+Show me the newest email
+
+Let me see the last mail
+
+🧠 8. SUMMARIZATION QUERIES
+Single email
+
+Summarize the last email
+
+Summarize latest mail
+
+Give summary of recent email
+
+What is this email about?
+
+Sender specific
+
+Summarize email from GitHub
+
+What did boss say in email?
+
+Summarize HR mail
+
+Time specific
+
+Summarize yesterday’s email
+
+Summarize today’s mails
+
+Summarize emails from last week
+
+Bulk
+
+Summarize all emails
+
+Summarize recent emails
+
+Give summary of last 5 emails
+
+Conversational
+
+What’s going on in my inbox?
+
+Any important updates?
+
+What do my emails say?
+
+🧾 9. EMAIL CONTENT EXTRACTION
+
+Extract action items from email
+
+Extract meeting details
+
+Extract deadlines
+
+Extract links
+
+Extract attachments
+
+Extract important points
+
+Conversational
+
+What should I do from this email?
+
+Any tasks in this mail?
+
+Any deadlines mentioned?
+
+✍️ 10. DRAFT EMAIL CREATION
+Basic
+
+Draft an email
+
+Create a draft
+
+Write an email
+
+Compose mail
+
+With recipient
+
+Draft mail to John
+
+Write email to manager
+
+Compose mail to HR
+
+Conversational
+
+I want to send an email to boss
+
+Help me write a mail
+
+Can you draft an email?
+
+✍️ 11. DRAFT BASED ON CONTEXT
+
+Reply to last email
+
+Draft reply
+
+Respond to GitHub mail
+
+Reply to HR
+
+Write response to recruiter
+
+Conversational
+
+Can you reply to this?
+
+Draft a response
+
+Help me respond
+
+✍️ 12. ADVANCED DRAFT
+
+Write a formal email
+
+Write apology mail
+
+Write follow up mail
+
+Write meeting request mail
+
+Write job application mail
+
+Write resignation mail
+
+Write leave mail
+
+📎 13. ATTACHMENT RELATED
+
+Show attachments
+
+Download attachments
+
+List attachments
+
+Open attachment
+
+Any files in this email?
+
+🔎 14. SEARCH EMAILS
+
+Search emails about meeting
+
+Find emails with invoice
+
+Search mails mentioning deadline
+
+Find emails about project
+
+⭐ 15. PRIORITY / IMPORTANCE
+
+Important emails
+
+Show urgent mails
+
+Any critical emails?
+
+Highlight priority emails
+
+📅 16. MEETING EXTRACTION
+
+Any meetings scheduled?
+
+Extract meeting times
+
+Show calendar emails
+
+Any invites today?
