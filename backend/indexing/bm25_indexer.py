@@ -1,10 +1,16 @@
 """
 backend/indexing/bm25_indexer.py — BM25 keyword index using rank-bm25.
 Supports full build and incremental add. Persists to/from disk.
+
+Improvements:
+  - regex tokenizer with punctuation stripping and stopword removal
+  - Subject repeated 3× in corpus for boosted keyword weight
+  - Relaxed score threshold so short queries still get results
 """
 from __future__ import annotations
 import logging
 import pickle
+import re
 from pathlib import Path
 from typing import List, Optional
 
@@ -14,9 +20,35 @@ from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
+# Stopwords to strip from BM25 corpus tokens
+_BM25_STOPWORDS = frozenset({
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "have", "has", "had", "do", "does", "did", "will", "would", "could",
+    "should", "may", "might", "shall", "can", "to", "of", "in", "on",
+    "at", "by", "for", "with", "from", "and", "or", "but", "not", "no",
+    "this", "that", "these", "those", "it", "its", "i", "my", "me",
+    "we", "our", "you", "your", "he", "she", "they", "their", "them",
+    "re", "fw", "fwd",  # common email subject prefixes
+})
+
+# Minimum BM25 score to include in results (relaxed from >0)
+_MIN_SCORE = 0.001
+
 
 def _tokenize(text: str) -> List[str]:
-    return text.lower().split()
+    """Lowercase, split on word boundaries, strip stopwords."""
+    tokens = re.findall(r"\b[a-z][a-z0-9]*\b", text.lower())
+    return [t for t in tokens if t not in _BM25_STOPWORDS and len(t) >= 2]
+
+
+def _build_doc(subject: str, body: str) -> str:
+    """
+    Build BM25 corpus document with subject boosted 3× to give
+    subject-keyword matches higher priority than body matches.
+    """
+    subj = (subject or "").strip()
+    body_snippet = (body or "").strip()[:600]   # cap body length
+    return f"{subj} {subj} {subj} {body_snippet}"
 
 
 class BM25Index:
@@ -28,12 +60,17 @@ class BM25Index:
     # ─── Build ─────────────────────────────────────────────
 
     def build(self, texts: List[str], ids: List[int]) -> None:
-        """Full build from scratch."""
+        """Full build from scratch. texts should be pre-built via _build_doc()."""
         self._corpus = [_tokenize(t) for t in texts]
         self._ids = list(ids)
         if self._corpus:
             self._bm25 = BM25Okapi(self._corpus)
         logger.info("BM25 index built: %d documents", len(self._corpus))
+
+    def build_from_emails(self, subjects: List[str], bodies: List[str], ids: List[int]) -> None:
+        """Preferred entry point: accepts raw subject/body separately for boosting."""
+        texts = [_build_doc(s, b) for s, b in zip(subjects, bodies)]
+        self.build(texts, ids)
 
     def add(self, texts: List[str], ids: List[int]) -> None:
         """Incremental add: rebuild with new docs appended."""
@@ -44,6 +81,11 @@ class BM25Index:
             self._bm25 = BM25Okapi(self._corpus)
         logger.info("BM25 incremental add: +%d docs, total=%d", len(texts), len(self._corpus))
 
+    def add_from_emails(self, subjects: List[str], bodies: List[str], ids: List[int]) -> None:
+        """Incremental add with subject boosting."""
+        texts = [_build_doc(s, b) for s, b in zip(subjects, bodies)]
+        self.add(texts, ids)
+
     # ─── Search ────────────────────────────────────────────
 
     def search(self, query: str, top_k: int = 10) -> List[tuple[int, float]]:
@@ -51,12 +93,14 @@ class BM25Index:
         if not self._bm25 or not self._ids:
             return []
         tokens = _tokenize(query)
+        if not tokens:
+            # If all tokens are stopwords, use raw splits
+            tokens = query.lower().split()[:5]
         scores = self._bm25.get_scores(tokens)
         ranked = sorted(
             zip(self._ids, scores), key=lambda x: x[1], reverse=True
         )
-        # Only return results with non-zero score
-        return [(eid, s) for eid, s in ranked[:top_k] if s > 0]
+        return [(eid, s) for eid, s in ranked[:top_k] if s >= _MIN_SCORE]
 
     # ─── Persistence ───────────────────────────────────────
 

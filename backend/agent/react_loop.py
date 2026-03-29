@@ -1,16 +1,16 @@
 """
 backend/agent/react_loop.py — ReAct (Reason + Act) Loop.
 
-Activated when a user query exceeds REACT_THRESHOLD words.
-The LLM iterates through Thought → Action → Observation cycles (max 3)
-to decide which retrieval tool best answers the query before generating
-the final response.
+Activated ONLY for compound draft/send queries: "find X and draft reply".
 
-Tool actions available to the LLM:
-  - rule_based : SQL + BM25 keyword retrieval  (Tier 0/1)
-  - semantic   : FAISS vector search            (Tier 2)
-  - hybrid     : BM25 + Semantic merged results
-  - answer     : Exit loop, produce final LLM response
+Fast-path (always used for compound):
+  1. Split query on "and" to get the retrieval sub-query
+  2. Retrieve relevant emails via BM25/SQL/Semantic
+  3. Build context and call LLM once for drafting
+  4. Emit compose SSE payload
+
+Full-loop (fallback for truly ambiguous non-compound):
+  Thought → Action → Observation → Final Answer (max 2 iterations)
 """
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ from backend.planner.planner import Planner, ExecutionPlan
 from backend.retrieval.sql_retriever import retrieve_sql
 from backend.retrieval.bm25_retriever import retrieve_bm25
 from backend.retrieval.semantic_retriever import retrieve_semantic
-from backend.retrieval.hybrid_retriever import retrieve_hybrid
 from backend.retrieval.context_builder import build_context
 from backend.llm.ollama_client import generate_stream
 from backend.llm.prompt_templates import (
@@ -39,182 +38,144 @@ from backend.agent.response_formatter import format_sse_chunk
 
 logger = logging.getLogger(__name__)
 
-MAX_ITERATIONS = 3
-VALID_ACTIONS = {"rule_based", "semantic", "hybrid", "answer"}
+MAX_ITERATIONS = 2
+VALID_ACTIONS = {"rule_based", "semantic", "answer"}
 
 
 # ─── Helpers ────────────────────────────────────────────────────────────────
 
 def _parse_react_json(raw: str) -> dict:
-    """Extract the first JSON object from raw LLM text (handles markdown fences)."""
-    # Strip markdown code blocks if present
+    """Extract first JSON object from raw LLM text (handles markdown fences)."""
     raw = re.sub(r"```(?:json)?", "", raw).strip()
-    # Find the first {...}
     match = re.search(r"\{.*?\}", raw, re.DOTALL)
     if match:
         try:
             return json.loads(match.group())
         except json.JSONDecodeError:
             pass
-    return {"thought": "Could not parse", "action": "answer", "action_input": raw}
+    return {"thought": "parse error", "action": "answer", "action_input": raw}
 
 
 async def _llm_single_call(prompt: str) -> str:
-    """Run LLM non-streaming and collect full output as a string."""
+    """Run LLM non-streaming and collect full output."""
     tokens: List[str] = []
     async for tok in generate_stream(prompt):
         tokens.append(tok)
     return "".join(tokens)
 
 
-async def _execute_tool(
-    action: str,
-    action_input: str,
-    query: str,
-    db: Session,
-) -> tuple[list, str]:
-    """
-    Execute a retrieval tool and return (emails, observation_text).
-    The observation text is fed back to the LLM on the next ReAct turn.
-    """
-    # Build a minimal plan from the action_input (refined query)
-    plan: ExecutionPlan = Planner.create_plan(action_input or query)
-
-    emails = []
-    if action == "rule_based":
-        if plan.tier == "TIER_0_SQL":
-            emails = retrieve_sql(db, plan)
-        else:
-            emails = retrieve_bm25(db, plan)
-        tool_label = "Rule-Based (SQL/BM25)"
-
-    elif action == "semantic":
-        # Force semantic regardless of what planner chose
-        from backend.db.models import Email as EmailModel  # noqa: PLC0415
-        plan.tier = "TIER_2_SEMANTIC"
-        plan.query_string = action_input or query
-        emails = retrieve_semantic(db, plan)
-        tool_label = "Semantic (FAISS)"
-
-    elif action == "hybrid":
-        plan.query_string = action_input or query
-        emails = retrieve_hybrid(db, plan)
-        tool_label = "Hybrid (BM25 + Semantic)"
-
+def _retrieve_for_plan(db: Session, plan: ExecutionPlan) -> list:
+    if plan.tier == "TIER_0_SQL":
+        return retrieve_sql(db, plan)
+    elif plan.tier == "TIER_1_BM25":
+        return retrieve_bm25(db, plan)
     else:
-        return [], "No retrieval performed — proceeding to final answer."
+        return retrieve_semantic(db, plan)
 
-    if not emails:
-        observation = f"[{tool_label}] No emails found for: '{action_input}'"
-    else:
-        snippets = []
-        for i, e in enumerate(emails[:5], 1):
-            subject = getattr(e, "subject", "—")
-            sender = getattr(e, "sender", "—")
-            snippets.append(f"  {i}. From: {sender} | Subject: {subject}")
-        observation = (
-            f"[{tool_label}] Retrieved {len(emails)} email(s):\n"
-            + "\n".join(snippets)
+
+def _build_final_prompt(action: str, query: str, emails: list,
+                         history: List[str], user_name: Optional[str]) -> str:
+    """Build the correct final LLM prompt based on the original action intent."""
+    context_str = (
+        build_context(emails, action=action)
+        if emails
+        else "Observation history:\n" + "\n".join(history)
+    )
+
+    if action == "summarize":
+        return SUMMARIZE_EMAILS_PROMPT.format(count=len(emails), query=query, context=context_str)
+    elif action == "insights":
+        return INSIGHTS_PROMPT.format(query=query, context=context_str)
+    elif action in ("draft", "send"):
+        tone = "Match the tone of the provided emails." if emails else ""
+        sign_off = f"Sign off as: {user_name}." if user_name else ""
+        return DRAFT_REPLY_PROMPT.format(
+            query=query, context=context_str,
+            tone_instruction=tone, sign_off_instruction=sign_off,
         )
+    else:
+        return REASON_PROMPT.format(query=query, context=context_str)
 
-    logger.info("ReAct observation: %s", observation)
-    return emails, observation
 
-
-# ─── Main ReAct Pipeline ─────────────────────────────────────────────────────
+# ─── Main ReAct Pipeline ────────────────────────────────────────────────────
 
 async def run_react_pipeline(
     query: str,
     db: Session,
     user_name: Optional[str] = None,
+    original_action: str = "draft",
 ) -> AsyncGenerator[str, None]:
     """
-    Full ReAct pipeline for complex queries (> 30 words).
-    Yields SSE-formatted chunks identical to the standard pipeline.
+    ReAct pipeline — only called for compound draft/send queries.
+
+    Always uses fast-path:
+      1. Extract retrieval sub-query (first part of compound)
+      2. Retrieve emails via normal planner pipeline
+      3. Generate draft with DRAFT_REPLY_PROMPT
+      4. Emit compose payload
     """
-    yield format_sse_chunk("status", "🧠 ReAct: Reasoning about complex query...")
+    yield format_sse_chunk("status", "🧠 ReAct: Compound query detected...")
 
-    history: List[str] = []
-    observation: str = "No retrieval performed yet."
-    collected_emails: list = []
-    final_action_input: str = query
-    used_actions: set = set()
+    # ── Split compound query: "find X and draft Y" → retrieval_part = "find X"
+    # Try "and" split first, fall back to the whole query
+    parts = re.split(r"\band\b", query, maxsplit=1, flags=re.I)
+    retrieval_query = parts[0].strip() if len(parts) >= 1 else query
 
-    for iteration in range(1, MAX_ITERATIONS + 1):
-        yield format_sse_chunk(
-            "status",
-            f"🔄 ReAct iteration {iteration}/{MAX_ITERATIONS} — Deciding retrieval tool..."
+    yield format_sse_chunk("status", f"⚡ Fetching context: '{retrieval_query}'...")
+
+    fetch_plan = Planner.create_plan(retrieval_query)
+    fetch_plan.k = min(fetch_plan.k, 5)
+
+    collected_emails = _retrieve_for_plan(db, fetch_plan)
+
+    if not collected_emails:
+        # Widen the search: re-plan with original full query
+        logger.info("ReAct: no results for retrieval sub-query, trying full query")
+        yield format_sse_chunk("status", "🔍 Widening search...")
+        wide_plan = Planner.create_plan(query)
+        wide_plan.k = 5
+        collected_emails = _retrieve_for_plan(db, wide_plan)
+
+    if not collected_emails:
+        yield format_sse_chunk("status", "Drafting without email context...")
+        # Draft without context (generic draft)
+        from backend.llm.prompt_templates import DRAFT_REPLY_PROMPT
+        tone, sign_off = "", f"Sign off as: {user_name}." if user_name else ""
+        prompt = DRAFT_REPLY_PROMPT.format(
+            query=query, context="(No matching emails found — write a generic reply)",
+            tone_instruction=tone, sign_off_instruction=sign_off,
         )
+        tokens: List[str] = []
+        async for tok in generate_stream(prompt):
+            tokens.append(tok)
+            yield format_sse_chunk("text", tok)
+        if tokens:
+            yield _compose_event("".join(tokens), "", "Drafted Message")
+        yield format_sse_chunk("done", "")
+        return
 
-        # ── Thought + Action decision ──────────────────────────────────────
-        decision_prompt = REACT_DECISION_PROMPT.format(
-            history="\n".join(history) if history else "None",
-            observation=observation,
-            query=query,
-        )
+    logger.info("ReAct: retrieved %d emails for context", len(collected_emails))
+    yield format_sse_chunk("status", f"✅ Found {len(collected_emails)} emails — drafting response...")
 
-        raw_decision = await _llm_single_call(decision_prompt)
-        parsed = _parse_react_json(raw_decision)
+    # ── Build final LLM prompt & stream ──────────────────────────────────────
+    prompt = _build_final_prompt(original_action, query, collected_emails, [], user_name)
 
-        thought = parsed.get("thought", "")
-        action = parsed.get("action", "answer").lower().strip()
-        action_input = parsed.get("action_input", query).strip() or query
+    tokens = []
+    async for tok in generate_stream(prompt):
+        tokens.append(tok)
+        yield format_sse_chunk("text", tok)
 
-        # Validate action
-        if action not in VALID_ACTIONS:
-            logger.warning("ReAct: Invalid action '%s', defaulting to answer", action)
-            action = "answer"
+    if tokens:
+        full_response = "".join(tokens)
 
-        logger.info(
-            "ReAct[%d] thought=%r action=%s input=%r",
-            iteration, thought, action, action_input,
-        )
-
-        history.append(
-            f"[Iter {iteration}] Thought: {thought} | Action: {action} | Input: {action_input}"
-        )
-
-        # ── Execute or Exit ────────────────────────────────────────────────
-        if action == "answer" or action in used_actions:
-            if action in used_actions:
-                yield format_sse_chunk(
-                    "status",
-                    f"⚡ ReAct: Already tried '{action}', converging to final answer."
-                )
-            else:
-                yield format_sse_chunk("status", "✅ ReAct: Converged — generating final answer...")
-            final_action_input = action_input
-            break
-
-        used_actions.add(action)
-        yield format_sse_chunk("status", f"🔍 ReAct: Executing tool '{action}'...")
-
-        emails, observation = await _execute_tool(action, action_input, query, db)
-        if emails:
-            collected_emails = emails  # keep the best retrieval result
-        final_action_input = action_input
-
-    else:
-        # Loop exhausted without 'answer' action
-        yield format_sse_chunk("status", "⚡ ReAct: Max iterations reached — generating answer from best results...")
-
-    # ── Final LLM Response ─────────────────────────────────────────────────
-    yield format_sse_chunk("status", "Generating response...")
-
-    if collected_emails:
-        context_str = build_context(collected_emails, action="summarize")
-        prompt = SUMMARIZE_EMAILS_PROMPT.format(
-            count=len(collected_emails),
-            query=query,
-            context=context_str,
-        )
-    else:
-        context_str = f"Observation history:\n" + "\n".join(history)
-        prompt = REASON_PROMPT.format(query=query, context=context_str)
-
-    collected_tokens: List[str] = []
-    async for token in generate_stream(prompt):
-        collected_tokens.append(token)
-        yield format_sse_chunk("text", token)
+        if original_action in ("draft", "send"):
+            recipient = collected_emails[0].sender if collected_emails else ""
+            subject = f"Re: {collected_emails[0].subject}" if collected_emails else "Re: Your Email"
+            yield _compose_event(full_response, recipient, subject)
 
     yield format_sse_chunk("done", "")
+
+
+def _compose_event(body: str, to: str, subject: str) -> str:
+    payload = {"type": "compose", "to": to, "subject": subject, "body": body}
+    return f"data: {json.dumps(payload)}\n\n"

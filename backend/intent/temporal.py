@@ -21,5 +21,9 @@ def resolve_date(text: str) -> Optional[datetime]:
     if not dt:
         return None
         
-    # Snap to midnight to make it a pure calendar date filter
+    text_lower = text.lower()
+    if "hour" in text_lower or "minute" in text_lower:
+        return dt.replace(tzinfo=None)
+    
+    # Snap to midnight to make it a pure calendar date filter for day queries
     return dt.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)

@@ -1,0 +1,14 @@
+Q: Did i get any mail reagrding meeting
+   -> action: fetch, tier: TIER_1_BM25
+   -> sender: None, date_filter: None, topic: meeting
+   -> unread: None, attach: None, priority: None
+   -> sql_filters: {}
+   -> query_string: meeting
+------------------------------------------------------------
+Q: important mails recieved this week
+   -> action: fetch, tier: TIER_2_SEMANTIC
+   -> sender: None, date_filter: this week, topic: None
+   -> unread: None, attach: None, priority: True
+   -> sql_filters: {'date_from': '2026-03-27', 'date_to': '2026-03-27'}
+   -> query_string: important urgent job offers meetings deadlines project reviews
+------------------------------------------------------------

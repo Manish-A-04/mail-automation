@@ -21,6 +21,9 @@ def retrieve_sql(db: Session, plan: ExecutionPlan) -> List[Email]:
         sender=plan.sql_filters.get("sender"),
         date_from=plan.sql_filters.get("date_from"),
         date_to=plan.sql_filters.get("date_to"),
+        is_read=plan.sql_filters.get("is_read"),
+        has_attachments=plan.sql_filters.get("has_attachments"),
+        min_priority=plan.sql_filters.get("min_priority"),
         limit=plan.k,
         exclude_last_n=plan.exclude_last_n,
     )

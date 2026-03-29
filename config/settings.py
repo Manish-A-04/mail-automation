@@ -15,8 +15,8 @@ class Settings(BaseSettings):
     # Embedding
     embedding_model: str = "all-MiniLM-L6-v2"
 
-    # Database
-    db_path: str = "./data/emails.db"
+    # Database (absolute to project root)
+    db_path: str = str(Path(__file__).parent.parent / "data" / "emails.db")
 
     # Index paths (absolute to project root)
     faiss_index_path: str = str(Path(__file__).parent.parent / "models" / "emails.faiss")

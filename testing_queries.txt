@@ -1,344 +1,216 @@
-📥 1. FETCH EMAILS (Basic Retrieval)
-Simple
+📧 100 Test Queries for Email Agent
+🟢 BASIC RETRIEVAL (1–15)
 
-Show my emails
+Show me the latest email
 
-Get my emails
+Fetch my last email
 
-Fetch my inbox
+What was the most recent mail I received
 
-Open inbox
+Open the newest message
 
-Show inbox
+Show the previous email
 
-Display emails
+Display the last 3 emails
 
-List emails
+Get the latest 5 mails
 
-What emails do I have?
-
-Conversational
-
-Can you show me my emails?
-
-Do I have any emails?
-
-What mails have I received?
-
-Did I get any messages?
-
-Check my inbox
-
-Any new emails?
-
-Command style
-
-Inbox
-
-Emails
-
-Mail list
-
-Open mail
-
-📥 2. FETCH UNREAD EMAILS
+What emails did I receive today
 
 Show unread emails
 
-Get unread mails
+Show all emails
 
-Any unread emails?
+Show emails received this morning
 
-What emails are unread?
+Show emails from yesterday
 
-Show new emails
+Open the second latest mail
 
-Did I receive new mail?
+Show mails received in the last hour
 
-Show emails I haven’t read
+Get my recent messages
 
-Fetch unseen emails
-
-List unread messages
-
-Show pending emails
-
-📥 3. FETCH EMAIL BY SENDER
-Direct
+🟢 SENDER BASED (16–30)
 
 Show emails from GitHub
 
-Get mails from John
+Did I get any mail from HR today
 
-Fetch emails from Amazon
+Fetch mails sent by Amazon
 
-Show messages from boss
+Show messages from recruiter
 
-Conversational
+Show emails from LinkedIn
 
-Did GitHub send any mail?
+Show all emails from boss
 
-Any emails from John?
+Show mails from unknown senders
 
-Have I received mail from Amazon?
+Did Google send me anything
 
-Check if boss mailed me
+Get mails from internship team
 
-Time + sender
+Show emails from university
 
-Emails from GitHub today
+Show messages from support team
 
-Emails from John yesterday
+Get emails from PayPal
 
-Last mail from HR
+Show mails from noreply addresses
 
-Latest email from recruiter
+Fetch emails from marketing
 
-📥 4. FETCH EMAIL BY TIME
-Relative
+Did I get mail from project guide
 
-Emails from today
+🟢 SUBJECT / CONTENT SEARCH (31–45)
 
-Emails from yesterday
+Find emails about interview
 
-Emails from last week
+Search mails mentioning internship
 
-Emails from last month
+Show mails related to meeting
 
-Conversational
+Find mail containing offer letter
 
-What mails did I get today?
+Search emails about deadline
 
-Show yesterday’s emails
+Show emails mentioning ML role
 
-Any mails this morning?
+Find emails about assignment
 
-Show recent emails
+Search mail containing payment
 
-Specific
+Show mails discussing project
 
-Emails from March 2
+Find mail about research opportunity
 
-Emails from 10th Jan
+Search emails mentioning conference
 
-Emails from 2024
+Show emails containing resume
 
-📥 5. FETCH LAST N EMAILS
+Find mails talking about exam
 
-Show last 5 emails
+Show emails mentioning results
 
-Get last 10 mails
+Search emails about collaboration
 
-Fetch recent 3 emails
+🟢 TIME + CONTENT (46–55)
 
-Show latest mails
+Show interview emails from last week
 
-Get most recent emails
+Find internship mails from yesterday
 
-Conversational
+Search meeting mails from today
 
-What are my recent emails?
+Show mails about project from last month
 
-Show newest emails
+Find emails about deadline sent today
 
-Show the latest messages
+Show emails from HR last week
 
-📥 6. FETCH EMAIL EXCLUDING LAST
+Find recent emails mentioning ML
 
-Show last 5 emails excluding latest
+Search last month emails about research
 
-Get recent emails apart from last one
+Show mails about payment from today
 
-Show emails before the latest
+Find emails about event from last year
 
-Fetch mails except most recent
+🟢 SUMMARIZATION (56–65)
 
-📄 7. OPEN SPECIFIC EMAIL
+Summarize the latest email
 
-Open the latest email
+Give me a summary of the last 3 mails
 
-Open the last email
+Summarize mails from GitHub
 
-Open the 3rd email
+Provide summary of today's emails
 
-Show first email
+Summarize interview related mails
 
-Open email number 5
+Give short summary of recruiter mails
 
-Conversational
+Summarize unread emails
 
-Can you open the latest mail?
+Summarize last week emails
 
-Show me the newest email
+Summarize mails about project
 
-Let me see the last mail
+Provide summary of recent conversations
 
-🧠 8. SUMMARIZATION QUERIES
-Single email
+🟢 DRAFTING (66–80)
 
-Summarize the last email
+Draft a reply to the latest email
 
-Summarize latest mail
+Write a reply accepting the offer
 
-Give summary of recent email
+Draft rejection mail politely
 
-What is this email about?
+Reply to recruiter thanking them
 
-Sender specific
+Draft email asking for deadline extension
 
-Summarize email from GitHub
+Write response confirming meeting
 
-What did boss say in email?
+Draft follow up mail
 
-Summarize HR mail
+Write email requesting more details
 
-Time specific
+Draft professional acknowledgement
 
-Summarize yesterday’s email
+Reply saying I will check and respond
 
-Summarize today’s mails
+Draft mail asking salary details
 
-Summarize emails from last week
+Write email declining meeting
 
-Bulk
+Draft response requesting reschedule
 
-Summarize all emails
+Reply with gratitude
 
-Summarize recent emails
+Draft mail requesting internship info
 
-Give summary of last 5 emails
+🟢 COMPLEX AGENTIC (81–90)
 
-Conversational
+Summarize recruiter mails and draft reply
 
-What’s going on in my inbox?
+Find last interview mail and respond politely
 
-Any important updates?
+Show recent ML related mails and summarize
 
-What do my emails say?
+Find emails from boss and draft response
 
-🧾 9. EMAIL CONTENT EXTRACTION
+Summarize last week mails and suggest actions
 
-Extract action items from email
+Find internship mails and draft acceptance
 
-Extract meeting details
+Retrieve project mails and summarize key points
 
-Extract deadlines
+Find meeting mails and confirm attendance
 
-Extract links
+Show payment mails and draft clarification
 
-Extract attachments
+Search research mails and write interest reply
 
-Extract important points
+🟢 HARD REASONING / AGENT TEST (91–100)
 
-Conversational
+Did anyone discuss AI internship recently
 
-What should I do from this email?
+What important mails did I miss this week
 
-Any tasks in this mail?
+Which mails require urgent action
 
-Any deadlines mentioned?
+Show emails that look like spam
 
-✍️ 10. DRAFT EMAIL CREATION
-Basic
+Find mails requiring response today
 
-Draft an email
+Identify mails related to job opportunities
 
-Create a draft
+Show mails where deadlines are mentioned
 
-Write an email
+Which emails need follow up
 
-Compose mail
+Find emails that are reminders
 
-With recipient
-
-Draft mail to John
-
-Write email to manager
-
-Compose mail to HR
-
-Conversational
-
-I want to send an email to boss
-
-Help me write a mail
-
-Can you draft an email?
-
-✍️ 11. DRAFT BASED ON CONTEXT
-
-Reply to last email
-
-Draft reply
-
-Respond to GitHub mail
-
-Reply to HR
-
-Write response to recruiter
-
-Conversational
-
-Can you reply to this?
-
-Draft a response
-
-Help me respond
-
-✍️ 12. ADVANCED DRAFT
-
-Write a formal email
-
-Write apology mail
-
-Write follow up mail
-
-Write meeting request mail
-
-Write job application mail
-
-Write resignation mail
-
-Write leave mail
-
-📎 13. ATTACHMENT RELATED
-
-Show attachments
-
-Download attachments
-
-List attachments
-
-Open attachment
-
-Any files in this email?
-
-🔎 14. SEARCH EMAILS
-
-Search emails about meeting
-
-Find emails with invoice
-
-Search mails mentioning deadline
-
-Find emails about project
-
-⭐ 15. PRIORITY / IMPORTANCE
-
-Important emails
-
-Show urgent mails
-
-Any critical emails?
-
-Highlight priority emails
-
-📅 16. MEETING EXTRACTION
-
-Any meetings scheduled?
-
-Extract meeting times
-
-Show calendar emails
-
-Any invites today?
+Show mails that look promotional

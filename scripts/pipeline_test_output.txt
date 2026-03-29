@@ -1,0 +1,59 @@
+Q: Fetch my inbox
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={}, query=None
+RETRIEVED (10 emails):
+  - [3] URGENT: Q3 Report (From: boss@company.com) [Read: False, Attach: False]
+  - [1] New push to repository mail-automation (From: notifications@github.com) [Read: False, Attach: False]
+  - [3] CRITICAL: Server down (From: system@company.com) [Read: False, Attach: False]
+--------------------------------------------------------------------------------
+Q: Show unread emails
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={'is_read': False}, query=None
+RETRIEVED (10 emails):
+  - [3] URGENT: Q3 Report (From: boss@company.com) [Read: False, Attach: False]
+  - [1] New push to repository mail-automation (From: notifications@github.com) [Read: False, Attach: False]
+  - [3] CRITICAL: Server down (From: system@company.com) [Read: False, Attach: False]
+--------------------------------------------------------------------------------
+Q: Show emails from GitHub
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={'sender': 'github'}, query=None
+RETRIEVED (10 emails):
+  - [1] New push to repository mail-automation (From: notifications@github.com) [Read: False, Attach: False]
+  - [2] [api-gateway] Pull Request #710 Summary (From: notifications@github.com) [Read: False, Attach: False]
+  - [2] [api-gateway] Pull Request #210 Summary (From: notifications@github.com) [Read: False, Attach: False]
+--------------------------------------------------------------------------------
+Q: Emails from today
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={'date_from': datetime.date(2026, 3, 27), 'date_to': datetime.date(2026, 3, 27)}, query=None
+RETRIEVED (0 emails):
+--------------------------------------------------------------------------------
+Q: Download attachments
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={'has_attachments': True}, query=None
+RETRIEVED (5 emails):
+  - [5] URGENT: Quarterly Report required ASAP (From: boss@company.com) [Read: False, Attach: True]
+  - [1] Invoice for March 2026 (From: billing@vendor.com) [Read: True, Attach: True]
+  - [0] Notes from last week (From: john@company.com) [Read: True, Attach: True]
+--------------------------------------------------------------------------------
+Q: Find emails with invoice
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={}, query=None
+RETRIEVED (10 emails):
+  - [3] URGENT: Q3 Report (From: boss@company.com) [Read: False, Attach: False]
+  - [1] New push to repository mail-automation (From: notifications@github.com) [Read: False, Attach: False]
+  - [3] CRITICAL: Server down (From: system@company.com) [Read: False, Attach: False]
+--------------------------------------------------------------------------------
+Q: Any critical emails?
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={'min_priority': 1}, query=None
+RETRIEVED (10 emails):
+  - [3] URGENT: Q3 Report (From: boss@company.com) [Read: False, Attach: False]
+  - [1] New push to repository mail-automation (From: notifications@github.com) [Read: False, Attach: False]
+  - [3] CRITICAL: Server down (From: system@company.com) [Read: False, Attach: False]
+--------------------------------------------------------------------------------
+Q: Any meetings scheduled?
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={}, query=None
+RETRIEVED (10 emails):
+  - [3] URGENT: Q3 Report (From: boss@company.com) [Read: False, Attach: False]
+  - [1] New push to repository mail-automation (From: notifications@github.com) [Read: False, Attach: False]
+  - [3] CRITICAL: Server down (From: system@company.com) [Read: False, Attach: False]
+--------------------------------------------------------------------------------
+Q: Important emails from boss
+PLAN: action=fetch, tier=TIER_0_SQL, sql_filters={'sender': 'boss', 'min_priority': 1}, query=None
+RETRIEVED (2 emails):
+  - [3] URGENT: Q3 Report (From: boss@company.com) [Read: False, Attach: False]
+  - [5] URGENT: Quarterly Report required ASAP (From: boss@company.com) [Read: False, Attach: True]
+--------------------------------------------------------------------------------

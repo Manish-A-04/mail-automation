@@ -36,6 +36,10 @@ def _get_text_for_indexing(email_dict: dict) -> str:
     return f"{email_dict.get('subject', '')} {email_dict.get('body', '')}".strip()
 
 
+def _get_subject_body(email) -> tuple[str, str]:
+    return (email.subject or "").strip(), (email.body or "").strip()
+
+
 def _get_text_from_email_obj(email) -> str:
     return f"{email.subject or ''} {email.body or ''}".strip()
 
@@ -92,18 +96,20 @@ async def run_initial(k: int, progress_cb=None) -> AsyncGenerator[str, None]:
         if max_uid:
             crud.set_config(db, "last_fetched_uid", str(max_uid))
 
-        # Step 3: BM25 index
+        # Step 3: BM25 index (with subject boosting)
         yield _sse("index_bm25", "Building keyword search index...")
         all_emails = crud.get_all_emails_for_indexing(db)
-        texts = [_get_text_from_email_obj(e) for e in all_emails]
+        subjects = [e.subject or "" for e in all_emails]
+        bodies = [e.body or "" for e in all_emails]
         ids = [e.id for e in all_emails]
-        bm25_index.build(texts, ids)
+        bm25_index.build_from_emails(subjects, bodies, ids)
         bm25_index.save()
         yield _sse("index_bm25", f"Keyword index built ({len(ids)} documents).")
 
-        # Step 4: Embedding index
+        # Step 4: Embedding index (use combined subject+body texts)
         yield _sse("index_embed", "Building semantic search index (may take ~30s)...")
-        embedding_index.build(texts, ids)
+        all_texts = [f"{s} {b}".strip() for s, b in zip(subjects, bodies)]
+        embedding_index.build(all_texts, ids)
         embedding_index.save()
         yield _sse("index_embed", "Semantic index built.")
 
@@ -160,11 +166,12 @@ def run_incremental() -> dict:
         if new_max_uid > last_uid:
             crud.set_config(db, "last_fetched_uid", str(new_max_uid))
 
-        # Incremental BM25 + FAISS update
+        # Incremental BM25 rebuild with subject boosting
         all_db_emails = crud.get_all_emails_for_indexing(db)
-        texts = [_get_text_from_email_obj(e) for e in all_db_emails]
+        all_subjects = [e.subject or "" for e in all_db_emails]
+        all_bodies = [e.body or "" for e in all_db_emails]
         ids = [e.id for e in all_db_emails]
-        bm25_index.build(texts, ids)   # Rebuild BM25 (cheap)
+        bm25_index.build_from_emails(all_subjects, all_bodies, ids)
         bm25_index.save()
 
         # For FAISS: add only new vectors

@@ -147,10 +147,16 @@ def get_emails_filtered(
     if sender:
         conditions.append(Email.sender.ilike(f"%{sender}%"))
     if date_from:
-        conditions.append(Email.timestamp >= datetime(date_from.year, date_from.month, date_from.day))
+        if isinstance(date_from, datetime):
+            conditions.append(Email.timestamp >= date_from)
+        else:
+            conditions.append(Email.timestamp >= datetime(date_from.year, date_from.month, date_from.day))
     if date_to:
-        end = datetime(date_to.year, date_to.month, date_to.day, 23, 59, 59)
-        conditions.append(Email.timestamp <= end)
+        if isinstance(date_to, datetime):
+            conditions.append(Email.timestamp <= date_to)
+        else:
+            end = datetime(date_to.year, date_to.month, date_to.day, 23, 59, 59)
+            conditions.append(Email.timestamp <= end)
     if folder:
         conditions.append(Email.folder == folder)
     if is_read is not None:

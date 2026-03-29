@@ -27,6 +27,8 @@ def seed():
     # 1. Base Setup
     set_config(db, "setup_complete", "true")
     set_config(db, "last_fetched_uid", "1000")
+    set_config(db, "user_name", "Demo User")
+
     
     now = datetime.utcnow()
     
