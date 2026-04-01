@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import AsyncGenerator, List
+import threading
 
 from sqlalchemy.orm import Session
 
@@ -114,17 +115,23 @@ async def run_initial(k: int, progress_cb=None) -> AsyncGenerator[str, None]:
         yield _sse("index_embed", "Semantic index built.")
 
         # Step 5: Summarize (optional — skip if Ollama not available)
-        yield _sse("summarize", "Generating email summaries (AI)...")
+        yield _sse("summarize", "Generating email summaries (AI) in background... (you can start using the app)")
         unsummarized = crud.get_emails_without_summary(db)
         if unsummarized:
             tuples = [(e.id, e.sender, e.subject or "", e.body or "") for e in unsummarized]
-            try:
-                summaries = batch_summarize(tuples)
-                for eid, stxt in summaries:
-                    crud.insert_summary(db, eid, stxt)
-                yield _sse("summarize", f"Generated {len(summaries)} summaries.")
-            except Exception as ex:
-                yield _sse("summarize", f"Summarization skipped (Ollama unavailable: {ex})")
+            
+            def _background_summarize(emails_to_sum: List[tuple]):
+                db_bg = SessionLocal()
+                try:
+                    summaries = batch_summarize(emails_to_sum)
+                    for eid, stxt in summaries:
+                        crud.insert_summary(db_bg, eid, stxt)
+                except Exception as ex:
+                    logger.warning("Summarization skipped (Ollama unavailable: %s)", ex)
+                finally:
+                    db_bg.close()
+
+            threading.Thread(target=_background_summarize, args=(tuples,), daemon=True).start()
         else:
             yield _sse("summarize", "No summaries needed.")
 

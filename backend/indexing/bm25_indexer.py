@@ -97,10 +97,11 @@ class BM25Index:
             # If all tokens are stopwords, use raw splits
             tokens = query.lower().split()[:5]
         scores = self._bm25.get_scores(tokens)
-        ranked = sorted(
-            zip(self._ids, scores), key=lambda x: x[1], reverse=True
-        )
-        return [(eid, s) for eid, s in ranked[:top_k] if s >= _MIN_SCORE]
+        
+        import heapq
+        # O(N log K) instead of O(N log N) sorting
+        ranked = heapq.nlargest(top_k, zip(self._ids, scores), key=lambda x: x[1])
+        return [(eid, s) for eid, s in ranked if s >= _MIN_SCORE]
 
     # ─── Persistence ───────────────────────────────────────
 

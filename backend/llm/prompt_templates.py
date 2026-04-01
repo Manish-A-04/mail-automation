@@ -6,10 +6,10 @@ LLM is invoked ONLY for: draft, send, summarize, insights, reason, greeting.
 # ─── Summarization ────────────────────────────────────────
 
 SUMMARIZE_EMAILS_PROMPT = """\
-You are an AI email assistant. Summarise the {count} emails below for the request:
+You are an AI email assistant. Provide a concise summary of the {count} provided email(s) that answers the request:
 "{query}"
 
-Rules: bullet points only, max 2 lines per email, skip emails unrelated to the query.
+Rules: bullet points only, max 2 lines per email, ONLY use the provided text below. Do not summarize emails that are not in the text.
 
 EMAILS:
 {context}

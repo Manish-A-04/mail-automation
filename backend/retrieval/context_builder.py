@@ -39,7 +39,7 @@ def build_context(emails: List[Email], action: str, is_thread: bool = False) -> 
         part = f"[{i+1}] Date: {date_str} | From: {e.sender} | Subject: {e.subject}\n"
 
         # Content strategy
-        if action == "draft" or not e.summary:
+        if action in ("draft", "summarize") or not e.summary:
             # Full body (truncated to prevent massive individual limits)
             body_txt = (e.body or "").strip()[:800]
             part += f"Body:\n{body_txt}\n\n"

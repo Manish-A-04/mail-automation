@@ -46,12 +46,12 @@ class IntentCompiler:
     FETCH_KW = re.compile(
         r"\b(show|fetch|get|open|display|list|read|retrieve|check|find|pull|load|"
         r"bring|view|look|see|give me|what(?:'s| is| are| were| was| did)|"
-        r"did i receive|have i|any mail|any email|inbox)\b",
+        r"any mail|any email|inbox)\b",
         re.I,
     )
     SUMMARIZE_KW = re.compile(
         r"\b(summarize|summary|tldr|brief|extract|recap|overview|outline|"
-        r"give.*summar|brief me|highlights?)\b",
+        r"give.*summar|brief me|highlights?|explain)\b",
         re.I,
     )
     DRAFT_KW = re.compile(
@@ -77,6 +77,7 @@ class IntentCompiler:
         r"spam|scam|junk|promotional|opportunit|"
         r"require.{0,10}response|require.{0,10}action|need.{0,10}respond|"
         r"deadline.{0,15}mention|look like|seem like|appear to be|did anyone|"
+        r"did i receive|did i recieve|have i received|have i recieve|have i|do i have|"
         r"which (mails?|emails?) (need|require|look|seem|are|have|mention|discuss)|"
         r"identify (mails?|emails?)|what important|what did i miss|what.*miss|"
         r"mails? that (need|require|have|look|seem|are)|"
@@ -147,7 +148,7 @@ class IntentCompiler:
         re.I,
     )
     TOPIC_PREFIX_REGEX = re.compile(
-        r"^(?:find|show|get|fetch|search|summarize|look for|identify|display|open)\s+"
+        r"^(?:find|show|get|list|fetch|search|summarize|look for|identify|display|open)\s+"
         r"(?:(?:my|all|the|recent|latest|unread|important|any)\s+)*"
         r"([a-zA-Z][a-zA-Z0-9 ]{2,30}?)\s+"
         r"(?:email|mail|message|mails|emails|messages)\b",

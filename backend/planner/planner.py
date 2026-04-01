@@ -93,10 +93,7 @@ class Planner:
         if intent.has_attachments:
             plan.sql_filters["has_attachments"] = True
         if intent.is_priority:
-            plan.tier = "TIER_2_SEMANTIC"
-            if not plan.query_string:
-                plan.query_string = "important urgent job offers meetings deadlines project reviews"
-            plan.sql_filters.pop("min_priority", None)
+            plan.sql_filters["min_priority"] = 1
 
         # ── Tier Routing Decision ──────────────────────────────────────────
 
@@ -106,10 +103,14 @@ class Planner:
             plan.k = 0
             return plan
 
-        # 1. Topic / keyword present → BM25 (always faster and better for keywords)
+        # 1. Topic / keyword present
         if intent.topic:
             plan.query_string = intent.topic
-            plan.tier = "TIER_1_BM25"
+            # Use semantic search for reasoning queries about a topic, otherwise BM25
+            if intent.action in ("reason", "insights"):
+                plan.tier = "TIER_2_SEMANTIC"
+            else:
+                plan.tier = "TIER_1_BM25"
 
             # Cap k for summarization to keep context small
             if intent.action in ("summarize", "insights", "reason"):
